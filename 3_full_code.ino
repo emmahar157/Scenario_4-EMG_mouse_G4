@@ -130,3 +130,5 @@ void loop() {
   // Delay between readings
   delay(10);
 }
+
+//Test double click and consider feature that recognises two clenches within a set time window, for example 500 milliseconds
