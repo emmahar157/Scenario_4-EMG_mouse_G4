@@ -56,10 +56,19 @@ int calibrateMuscle(int musclePin) { long relaxedTotal = 0; long contractedTotal
     delay(10);
   }
 
-  int contractedAverage = contractedTotal / 100;
+int contractedAverage = contractedTotal / 100;
 
-  // Calculate threshold halfway between both averages
-  int threshold = (relaxedAverage + contractedAverage) / 2;
+// Check whether contracted reading is higher than relaxed reading
+if (contractedAverage <= relaxedAverage) {
+
+  Serial.println("Calibration failed!");
+  Serial.println("Contracted signal was not higher than relaxed signal.");
+
+  return -1;
+}
+
+// Calculate threshold halfway between both averages
+int threshold = (relaxedAverage + contractedAverage) / 2;
 
   Serial.print("Calculated threshold: ");
   Serial.println(threshold);  return threshold;}
