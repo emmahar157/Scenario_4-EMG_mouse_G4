@@ -33,12 +33,25 @@ bool calibrationValid = false;
 
 
 
+// Displays a 3-second countdown
+void countdown() {
+  for (int i = 3; i > 0; i--) {
+    Serial.println(i);
+    delay(1000);
+  }
+  Serial.println("START!");
+}
 
-// Function to calibrate one muscle, total starting at 0
-int calibrateMuscle(int musclePin) { long relaxedTotal = 0; long contractedTotal = 0;
 
-  // Measure relaxed muscle
-  Serial.println("Relax your muscle");
+// Function to calibrate one muscle
+int calibrateMuscle(int musclePin) {
+
+  long relaxedTotal = 0;
+  long contractedTotal = 0;
+
+  // 1. Relaxed muscle calibration
+  Serial.println("Relax your muscle. Get ready...");
+  countdown();
 
   for (int i = 0; i < 100; i++) {
     relaxedTotal += analogRead(musclePin);
@@ -47,33 +60,40 @@ int calibrateMuscle(int musclePin) { long relaxedTotal = 0; long contractedTotal
 
   int relaxedAverage = relaxedTotal / 100;
 
-  // Ask user to contract muscle
-  Serial.println("Now contract your muscle");
+  Serial.print("Relaxed average: ");
+  Serial.println(relaxedAverage);
 
-  delay(1000);
+  // 2. Contracted muscle calibration
+  Serial.println("Prepare to contract your muscle...");
+  countdown();
 
-  // Measure contracted muscle
+  Serial.println("Keep your muscle contracted!");
+
   for (int i = 0; i < 100; i++) {
     contractedTotal += analogRead(musclePin);
     delay(10);
   }
 
-int contractedAverage = contractedTotal / 100;
+  int contractedAverage = contractedTotal / 100;
 
-// Check whether contracted reading is higher than relaxed reading
-if (contractedAverage <= relaxedAverage) {
+  Serial.print("Contracted average: ");
+  Serial.println(contractedAverage);
 
-  Serial.println("Calibration failed!");
-  Serial.println("Contracted signal was not higher than relaxed signal.");
+  // Check whether contracted reading is higher
+  if (contractedAverage <= relaxedAverage) {
+    Serial.println("Calibration failed!");
+    Serial.println("Contracted signal was not higher than relaxed signal.");
+    return -1;
+  }
 
-  return -1;
-}
-
-// Calculate threshold halfway between both averages
-int threshold = (relaxedAverage + contractedAverage) / 2;
+  // Calculate threshold halfway between both averages
+  int threshold = (relaxedAverage + contractedAverage) / 2;
 
   Serial.print("Calculated threshold: ");
-  Serial.println(threshold);  return threshold;}
+  Serial.println(threshold);
+
+  return threshold;
+}
 
 
 
@@ -82,32 +102,42 @@ int threshold = (relaxedAverage + contractedAverage) / 2;
 
 
 void setup() {
-  Serial.begin(9600); pinMode(enablePin, INPUT_PULLUP); Serial.println("EMG Mouse Calibration");
+  Serial.begin(9600);
+  pinMode(enablePin, INPUT_PULLUP);
+
+  Serial.println("EMG Mouse Calibration");
 
   // Calibrate each muscle separately
+  Serial.println("BICEP CALIBRATION");
   bicepThreshold = calibrateMuscle(bicepPin);
+
+  Serial.println("TRICEP CALIBRATION");
   tricepThreshold = calibrateMuscle(tricepPin);
+
+  Serial.println("FCU CALIBRATION");
   fcuThreshold = calibrateMuscle(fcuPin);
+
+  Serial.println("ECU CALIBRATION");
   ecuThreshold = calibrateMuscle(ecuPin);
+
+  Serial.println("FDS CALIBRATION");
   fdsThreshold = calibrateMuscle(fdsPin);
 
-  Serial.println("Calibration complete!");
-}
-
-// Check whether all five calibrations were successful
-if (
-  bicepThreshold >= 0 &&
-  tricepThreshold >= 0 &&
-  fcuThreshold >= 0 &&
-  ecuThreshold >= 0 &&
-  fdsThreshold >= 0
-) {
-  calibrationValid = true;
-  Serial.println("Calibration successful!");
-}
-else {
-  calibrationValid = false;
-  Serial.println("Calibration unsuccessful. Mouse control disabled.");
+  // Check whether all five calibrations succeeded
+  if (
+    bicepThreshold >= 0 &&
+    tricepThreshold >= 0 &&
+    fcuThreshold >= 0 &&
+    ecuThreshold >= 0 &&
+    fdsThreshold >= 0
+  ) {
+    calibrationValid = true;
+    Serial.println("Calibration successful!");
+  }
+  else {
+    calibrationValid = false;
+    Serial.println("Calibration unsuccessful. Mouse control disabled.");
+  }
 }
 
 
@@ -166,7 +196,7 @@ void loop() {
     // Tricep activated = move mouse downwards
   if (tricepValue > tricepThreshold) {
 
-  int speed = map(bicepValue, tricepThreshold, 1023, 1, 10);
+  int speed = map(tricepValue, tricepThreshold, 1023, 1, 10);
 
   speed = constrain(speed, 1, 10);
 
