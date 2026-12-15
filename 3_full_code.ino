@@ -19,20 +19,74 @@ const int fdsPin = A4;
 const int enablePin = 2;
 
 // Temporary test thresholds - must be calibrated
-const int bicepThreshold = 600;
-const int tricepThreshold = 600;
-const int fcuThreshold = 600;
-const int ecuThreshold = 600;
-const int fdsThreshold = 600;
+// Thresholds will be calculated during calibration
+int bicepThreshold;
+int tricepThreshold;
+int fcuThreshold;
+int ecuThreshold;
+int fdsThreshold;
 
 // Prevent repeated clicks while FDS remains activated
 bool previousFdsState = false;
 
-void setup() {
-  Serial.begin(9600);
 
-  pinMode(enablePin, INPUT_PULLUP);
+
+
+// Function to calibrate one muscle, total starting at 0
+int calibrateMuscle(int musclePin) { long relaxedTotal = 0; long contractedTotal = 0;
+
+  // Measure relaxed muscle
+  Serial.println("Relax your muscle");
+
+  for (int i = 0; i < 100; i++) {
+    relaxedTotal += analogRead(musclePin);
+    delay(10);
+  }
+
+  int relaxedAverage = relaxedTotal / 100;
+
+  // Ask user to contract muscle
+  Serial.println("Now contract your muscle");
+
+  delay(1000);
+
+  // Measure contracted muscle
+  for (int i = 0; i < 100; i++) {
+    contractedTotal += analogRead(musclePin);
+    delay(10);
+  }
+
+  int contractedAverage = contractedTotal / 100;
+
+  // Calculate threshold halfway between both averages
+  int threshold = (relaxedAverage + contractedAverage) / 2;
+
+  Serial.print("Calculated threshold: ");
+  Serial.println(threshold);  return threshold;}
+
+
+
+
+
+
+
+void setup() {
+  Serial.begin(9600); pinMode(enablePin, INPUT_PULLUP); Serial.println("EMG Mouse Calibration");
+
+  // Calibrate each muscle separately
+  bicepThreshold = calibrateMuscle(bicepPin);
+  tricepThreshold = calibrateMuscle(tricepPin);
+  fcuThreshold = calibrateMuscle(fcuPin);
+  ecuThreshold = calibrateMuscle(ecuPin);
+  fdsThreshold = calibrateMuscle(fdsPin);
+
+  Serial.println("Calibration complete!");
 }
+
+
+
+
+
 
 // loop:
 
