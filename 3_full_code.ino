@@ -67,16 +67,53 @@ void loop() {
 
   if (mouseEnabled) {
 
-    // Bicep activated = move mouse upwards
-    if (bicepValue > bicepThreshold) {Mouse.move(0, -5, 0);}
+  // Added speed compenent to each:
+  //1023 is the maximum ADC reading, this can be changed to maximum measured reading after testing
+
+//map() converts the analogue reading into a movement speed.
+//1 is the slowest movement.
+//10 is the fastest movement.
+// constrain() keeps the speed between 1 and 10.
+   
+    // Bicep activated = move mouse upward
+  if (bicepValue > bicepThreshold) {
+
+  int speed = map(bicepValue, bicepThreshold, 1023, 1, 10);
+
+  speed = constrain(speed, 1, 10);
+
+  Mouse.move(0, -speed, 0);}
 
     // Tricep activated = move mouse downwards
-    if (tricepValue > tricepThreshold) {Mouse.move(0, 5, 0); }
+  if (tricepValue > tricepThreshold) {
+
+  int speed = map(bicepValue, tricepThreshold, 1023, 1, 10);
+
+  speed = constrain(speed, 1, 10);
+
+  Mouse.move(0, speed, 0);
+}
 
     // FCU activated = move mouse left
-    if (fcuValue > fcuThreshold) {Mouse.move(-5, 0, 0); }
+
+   if (fcuValue > fcuThreshold) {
+
+  int speed = map(fcuValue, fcuThreshold, 1023, 1, 10);
+
+  speed = constrain(speed, 1, 10);
+
+  Mouse.move(-speed, 0, 0);
+}
     // ECU activated = move mouse right
-    if (ecuValue > ecuThreshold) {Mouse.move(5, 0, 0);}
+
+   if (ecuValue > ecuThreshold) {
+
+  int speed = map(ecuValue, ecuThreshold, 1023, 1, 10);
+
+  speed = constrain(speed, 1, 10);
+
+  Mouse.move(speed, 0, 0);
+}
 
     // FDS activated = left click once
     //previousFdsState ensures a held fist does not cause multiple clicks
