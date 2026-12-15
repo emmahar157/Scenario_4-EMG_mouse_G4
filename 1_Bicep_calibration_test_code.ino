@@ -29,7 +29,7 @@ void loop() {
     Serial.println("Bicep relaxed");
   }
 
-  delay(100);
+  delay(10);
 }
 
 // To calibrate:
