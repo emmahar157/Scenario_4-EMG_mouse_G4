@@ -28,6 +28,8 @@ int fdsThreshold;
 
 // Prevent repeated clicks while FDS remains activated
 bool previousFdsState = false;
+// prevent failed calibration from working mouse
+bool calibrationValid = false;
 
 
 
@@ -92,7 +94,21 @@ void setup() {
   Serial.println("Calibration complete!");
 }
 
-
+// Check whether all five calibrations were successful
+if (
+  bicepThreshold >= 0 &&
+  tricepThreshold >= 0 &&
+  fcuThreshold >= 0 &&
+  ecuThreshold >= 0 &&
+  fdsThreshold >= 0
+) {
+  calibrationValid = true;
+  Serial.println("Calibration successful!");
+}
+else {
+  calibrationValid = false;
+  Serial.println("Calibration unsuccessful. Mouse control disabled.");
+}
 
 
 
@@ -128,7 +144,7 @@ void loop() {
   Serial.print(" | FDS: ");
   Serial.println(fdsValue);
 
-  if (mouseEnabled) {
+ if (mouseEnabled && calibrationValid) {
 
   // Added speed compenent to each:
   //1023 is the maximum ADC reading, this can be changed to maximum measured reading after testing
