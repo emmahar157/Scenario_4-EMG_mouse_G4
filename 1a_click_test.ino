@@ -1,25 +1,32 @@
-
- // EMG Mouse Group 4 - Click Only
+/*
+  EMG Mouse - Group 4
+  FDS Click Only
+*/
 
 #include <Mouse.h>
 
-// FDS EMG circuit connected to analogue pin A4
-const int fdsPin = A4;
+// FDS EMG circuit connected to Stage 5 output
+const int fdsPin = A0;
 
-// Mouse enable switch connected between pin 2 and GND
+// Enable switch connected between D2 and Arduino GND
 const int enablePin = 2;
 
-// Automatically calculated FDS threshold
 int fdsThreshold = -1;
+int releaseThreshold = -1;
 
-// Check whether calibration succeeded
 bool calibrationValid = false;
-
-// Prevent repeated clicks while muscle stays contracted
 bool previousFdsState = false;
 
+// Detects whether contraction increases or decreases the signal
+bool contractionIncreases = true;
 
-// Displays a 3-second countdown
+// Relaxation must last 500 ms before another click
+const unsigned long relaxationTime = 500;
+unsigned long relaxedStartTime = 0;
+bool readyForNextClick = true;
+
+
+// 3-second countdown
 void countdown() {
   for (int i = 3; i > 0; i--) {
     Serial.println(i);
@@ -29,57 +36,70 @@ void countdown() {
 }
 
 
-// Function to calibrate the FDS muscle
-int calibrateFDS() {
+// Collect average readings over 500 samples
+int collectAverage() {
+  long total = 0;
 
-  long relaxedTotal = 0;
-  long contractedTotal = 0;
-
-  // 1. Measure relaxed muscle
-  Serial.println("Relax your finger flexor. Get ready...");
-  countdown();
-
-  for (int i = 0; i < 100; i++) {
-    relaxedTotal += analogRead(fdsPin);
+  for (int i = 0; i < 500; i++) {
+    total += analogRead(fdsPin);
     delay(10);
   }
 
-  int relaxedAverage = relaxedTotal / 100;
+  return total / 500;
+}
+
+
+// Calibrate FDS muscle
+int calibrateFDS() {
+
+  Serial.println("RELAX YOUR FINGER FLEXOR");
+  countdown();
+
+  int relaxedAverage = collectAverage();
 
   Serial.print("Relaxed average: ");
   Serial.println(relaxedAverage);
 
-
-  // 2. Measure contracted muscle
-  Serial.println("Prepare to contract your finger flexor...");
+  Serial.println("PREPARE TO CONTRACT");
   countdown();
 
-  Serial.println("Contract your finger flexor and hold!");
+  Serial.println("CONTRACT YOUR FINGER FLEXOR AND HOLD!");
 
-  for (int i = 0; i < 100; i++) {
-    contractedTotal += analogRead(fdsPin);
-    delay(10);
-  }
-
-  int contractedAverage = contractedTotal / 100;
+  int contractedAverage = collectAverage();
 
   Serial.print("Contracted average: ");
   Serial.println(contractedAverage);
 
-
-  // Check whether contracted reading is higher
-  if (contractedAverage <= relaxedAverage) {
-    Serial.println("Calibration failed!");
+  if (contractedAverage == relaxedAverage) {
+    Serial.println("Calibration failed: no difference detected.");
     return -1;
   }
 
-  // Calculate threshold halfway between averages
-  int threshold = (relaxedAverage + contractedAverage) / 2;
+  // Identify signal direction
+  contractionIncreases = (contractedAverage > relaxedAverage);
 
-  Serial.print("Calculated FDS threshold: ");
-  Serial.println(threshold);
+  int difference = abs(contractedAverage - relaxedAverage);
 
-  return threshold;
+  // Activation threshold: 80% towards contraction
+  // Release threshold: 40% towards contraction
+  if (contractionIncreases) {
+
+    fdsThreshold = relaxedAverage + (difference * 80L) / 100;
+    releaseThreshold = relaxedAverage + (difference * 40L) / 100;
+
+  } else {
+
+    fdsThreshold = relaxedAverage - (difference * 80L) / 100;
+    releaseThreshold = relaxedAverage - (difference * 40L) / 100;
+  }
+
+  Serial.print("Activation threshold: ");
+  Serial.println(fdsThreshold);
+
+  Serial.print("Release threshold: ");
+  Serial.println(releaseThreshold);
+
+  return fdsThreshold;
 }
 
 
@@ -91,63 +111,114 @@ void setup() {
 
   Serial.println("FDS CLICK CALIBRATION");
 
-  // Automatically calibrate FDS
+  delay(1500);
+
+  // Perform automatic calibration
   fdsThreshold = calibrateFDS();
 
-  // Check calibration
   if (fdsThreshold >= 0) {
+
     calibrationValid = true;
+
+    // Initialise USB mouse on Arduino Leonardo
+    Mouse.begin();
+
     Serial.println("Calibration successful!");
-  }
-  else {
+    Serial.println("Mouse control ready.");
+
+  } else {
+
     calibrationValid = false;
-    Serial.println("Calibration failed. Mouse control disabled.");
+
+    Serial.println("Calibration failed. Mouse disabled.");
   }
 }
 
 
 void loop() {
 
-  // Read FDS signal
   int fdsValue = analogRead(fdsPin);
 
-  // Check whether mouse enable switch is ON
-  // ON = pin connected to GND
+  // Check enable switch
   bool mouseEnabled = (digitalRead(enablePin) == LOW);
 
-  // Display live readings
-  Serial.print("FDS reading: ");
-  Serial.print(fdsValue);
+  // Determine whether FDS is contracted using hysteresis
+  if (!previousFdsState) {
 
-  if (calibrationValid && fdsValue > fdsThreshold) {
-    Serial.println(" | FINGER FLEXOR ACTIVATED");
-  }
-  else {
-    Serial.println(" | FINGER FLEXOR RELAXED");
-  }
-
-  // Click once when FDS first becomes activated
-  if (mouseEnabled && calibrationValid) {
-
-    if (fdsValue > fdsThreshold && !previousFdsState) {
-
-      Mouse.click(MOUSE_LEFT);
-
+    if (contractionIncreases && fdsValue >= fdsThreshold) {
       previousFdsState = true;
-
-      Serial.println("LEFT CLICK");
     }
 
-    // Reset when muscle relaxes
-    if (fdsValue <= fdsThreshold) {
-      previousFdsState = false;
+    else if (!contractionIncreases && fdsValue <= fdsThreshold) {
+      previousFdsState = true;
     }
 
   } else {
-    // Reset click detection when mouse is disabled
-    previousFdsState = false;
+
+    if (contractionIncreases && fdsValue <= releaseThreshold) {
+      previousFdsState = false;
+    }
+
+    else if (!contractionIncreases && fdsValue >= releaseThreshold) {
+      previousFdsState = false;
+    }
   }
 
-  delay(10);
-}
+  // Display live readings
+  Serial.print("Thresholds: ");
+  Serial.print(fdsThreshold)
+  Serial.print(releaseThreshold)
+  Serial.print("FDS reading: ");
+  Serial.print(fdsValue);
 
+  if (previousFdsState && calibrationValid) {
+    Serial.println(" | FINGER FLEXOR CONTRACTED");
+  } else {
+    Serial.println(" | FINGER FLEXOR RELAXED");
+  }
+
+  // Only control mouse when enabled and calibrated
+  if (mouseEnabled && calibrationValid) {
+
+    // Detect the beginning of a contraction
+    if (previousFdsState && readyForNextClick) {
+
+      Mouse.click(MOUSE_LEFT);
+
+      Serial.println("LEFT CLICK");
+
+      readyForNextClick = false;
+      relaxedStartTime = 0;
+
+      delay(50);
+    }
+
+    // Require continuous relaxation before rearming
+    if (!previousFdsState && !readyForNextClick) {
+
+      if (relaxedStartTime == 0) {
+        relaxedStartTime = millis();
+      }
+
+      if (millis() - relaxedStartTime >= relaxationTime) {
+
+        readyForNextClick = true;
+
+        Serial.println("READY FOR NEXT CLICK");
+      }
+    }
+
+    // If the muscle contracts again before 500 ms,
+    // restart the relaxation timer
+    if (previousFdsState) {
+      relaxedStartTime = 0;
+    }
+
+  } else {
+
+    // Reset relaxation timing when mouse is disabled
+    relaxedStartTime = 0;
+  }
+
+  delay(80);
+}
