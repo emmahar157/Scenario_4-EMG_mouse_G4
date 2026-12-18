@@ -12,3 +12,6 @@ Hardware:
 - Surface EMG electrodes
 
 Software: C++
+
+AI declaration: 
+ChatGPT (GPT-6) was used for debugging and to help identify and explain unknown syntax. Any suggested changes were reviewed and adapted by us before use. The structure and logic of the work and design decisions remained ours.
