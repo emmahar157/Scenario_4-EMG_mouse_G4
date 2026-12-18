@@ -1,14 +1,14 @@
 
 #include <Mouse.h>
 
-// specify pins
+// Specify pins
 const int fdsPin = A0;    // Click
 const int leftPin = A1;   // FCU - Left
 const int rightPin = A2;  // ECU - Right
 const int upPin = A3;     // Biceps - Up
 const int downPin = A4;   // Triceps - Down
 
-//  switch
+// Switch
 const int enablePin = 2;
 
 // Thresholds (minimum activation readings)
@@ -19,14 +19,19 @@ int upThreshold = 42;
 int downThreshold = 35;
 
 // Maximum readings for each muscle
+// Provisional values based on the latest test data.
+// Recalibrate using comfortable contractions before the demo.
 int leftMax = 300;
 int rightMax = 150;
-int upMax = 80;
-int downMax = 100;
+int upMax = 240;
+int downMax = 215;
 
 // Minimum and maximum cursor speeds
 const int minSpeed = 10;
 const int maxSpeed = 20;
+
+// Required difference between up and down strengths
+const int verticalMargin = 15;
 
 // Click control
 bool previousFdsState = false;
@@ -109,14 +114,16 @@ void loop() {
     }
 
     // Cancel weaker opposing directions on the vertical axis
+    // The winning direction must be at least 15 percentage points stronger.
     if (upActive && downActive) {
-      if (upStrength > downStrength) {
+      if (upStrength >= downStrength + verticalMargin) {
         downActive = false;
       }
-      else if (downStrength > upStrength) {
+      else if (downStrength >= upStrength + verticalMargin) {
         upActive = false;
       }
       else {
+        // Signals are too similar: do not move vertically
         upActive = false;
         downActive = false;
       }
@@ -133,7 +140,8 @@ void loop() {
       downActive ? downStrength : 0
     );
 
-    // Cancel the weaker axis so horizontal and vertical movement cannot happen at the same time
+    // Cancel the weaker axis so horizontal and vertical
+    // movement cannot happen at the same time
     if (horizontalStrength > 0 && verticalStrength > 0) {
       if (horizontalStrength > verticalStrength) {
         upActive = false;
